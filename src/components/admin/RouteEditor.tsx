@@ -140,6 +140,7 @@ export function RouteEditor({ initial, onDone }: { initial: RouteRow | null; onD
         return;
       }
       const newStop: StoredStop = {
+        seq: stops.length + 1,
         name: `Nova parada ${stops.length + 1}`,
         lat: p[0],
         lng: p[1],
@@ -218,7 +219,7 @@ export function RouteEditor({ initial, onDone }: { initial: RouteRow | null; onD
       origin_lng: firstStop?.lng ?? origin?.[1] ?? points[0]?.[1] ?? null,
       dest_lat: lastStop?.lat ?? dest?.[0] ?? points.at(-1)?.[0] ?? null,
       dest_lng: lastStop?.lng ?? dest?.[1] ?? points.at(-1)?.[1] ?? null,
-      geometry: points as unknown as Json,
+      geometry: points as unknown as NonNullable<Json>,
       distance_m: Math.round(pathLength(points)),
       creation_method: method,
       status,
@@ -232,12 +233,18 @@ export function RouteEditor({ initial, onDone }: { initial: RouteRow | null; onD
       return;
     }
     if (imp && (stopsMoved || recalc)) {
-      const patch: { stops: Json; geometry_origin?: string; segments?: Json } = {
-        stops: serializeStops(stops) as unknown as Json,
+      const patch: {
+        stops: NonNullable<Json>;
+        geometry_origin?: string;
+        segments?: NonNullable<Json>;
+      } = {
+        stops: serializeStops(stops) as unknown as NonNullable<Json>,
       };
       if (recalc) {
         patch.geometry_origin = "osrm";
-        patch.segments = [{ start: 0, end: Math.max(0, points.length - 1), kind: "osrm" }] as unknown as Json;
+        patch.segments = [
+          { start: 0, end: Math.max(0, points.length - 1), kind: "osrm" },
+        ] as unknown as NonNullable<Json>;
       }
       const { error: impError } = await supabase.from("route_imports").update(patch).eq("id", imp.id);
       if (impError) toast.error("A rota foi salva, mas não consegui atualizar as paradas importadas: " + impError.message);

@@ -52,7 +52,7 @@ export default function EditorMap({
     if (!el.current || map.current) return;
 
     let isMounted = true;
-    const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
+    const apiKey = import.meta.env["VITE_GOOGLE_MAPS_API_KEY"];
 
     const initMap = () => {
       if (!isMounted || !el.current || map.current) return;
