@@ -21,6 +21,7 @@ export type Database = {
           icon: string
           name: string
         }
+        ComputedFields: never
         Insert: {
           code: string
           description: string
@@ -51,6 +52,7 @@ export type Database = {
           status: string
           top_level: string | null
         }
+        ComputedFields: never
         Insert: {
           accuracy_m?: number
           active_contributors?: number
@@ -100,6 +102,7 @@ export type Database = {
           user_id: string
           xp: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           duration_s?: number
@@ -138,6 +141,7 @@ export type Database = {
           session_id: string
           speed_kmh: number | null
         }
+        ComputedFields: never
         Insert: {
           accepted: boolean
           accuracy_m: number
@@ -184,6 +188,7 @@ export type Database = {
           speed_mps: number | null
           total_m: number
         }
+        ComputedFields: never
         Insert: {
           estimate_until?: string | null
           first_at: string
@@ -249,6 +254,7 @@ export type Database = {
           xp_awarded: number
           xp_credited: boolean
         }
+        ComputedFields: never
         Insert: {
           accepted_count?: number
           distance_m?: number
@@ -337,6 +343,7 @@ export type Database = {
           id: number
           ran_at: string
         }
+        ComputedFields: never
         Insert: {
           deleted_groups?: number
           deleted_updates?: number
@@ -361,6 +368,7 @@ export type Database = {
           nickname: string | null
           xp: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id: string
@@ -388,14 +396,15 @@ export type Database = {
           line_code: string
           operator: string
           route_id: string
-          segments: Json
+          segments: NonNullable<Json>
           source: string
           source_url: string | null
-          stops: Json
+          stops: NonNullable<Json>
           updated_at: string
           validation: string
-          warnings: Json
+          warnings: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           direction: string
           geometry_origin?: string
@@ -406,13 +415,13 @@ export type Database = {
           line_code: string
           operator?: string
           route_id: string
-          segments?: Json
+          segments?: NonNullable<Json>
           source: string
           source_url?: string | null
-          stops?: Json
+          stops?: NonNullable<Json>
           updated_at?: string
           validation?: string
-          warnings?: Json
+          warnings?: NonNullable<Json>
         }
         Update: {
           direction?: string
@@ -424,19 +433,19 @@ export type Database = {
           line_code?: string
           operator?: string
           route_id?: string
-          segments?: Json
+          segments?: NonNullable<Json>
           source?: string
           source_url?: string | null
-          stops?: Json
+          stops?: NonNullable<Json>
           updated_at?: string
           validation?: string
-          warnings?: Json
+          warnings?: NonNullable<Json>
         }
         Relationships: [
           {
             foreignKeyName: "route_imports_route_id_fkey"
             columns: ["route_id"]
-            isOneToOne: true
+            isOneToOne: false
             referencedRelation: "routes"
             referencedColumns: ["id"]
           },
@@ -454,7 +463,7 @@ export type Database = {
           dest_lng: number | null
           direction: string
           distance_m: number
-          geometry: Json
+          geometry: NonNullable<Json>
           id: string
           name: string
           origin_label: string
@@ -464,6 +473,7 @@ export type Database = {
           status: Database["public"]["Enums"]["route_status"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           code: string
           color?: string
@@ -475,7 +485,7 @@ export type Database = {
           dest_lng?: number | null
           direction?: string
           distance_m?: number
-          geometry?: Json
+          geometry?: NonNullable<Json>
           id?: string
           name: string
           origin_label?: string
@@ -496,7 +506,7 @@ export type Database = {
           dest_lng?: number | null
           direction?: string
           distance_m?: number
-          geometry?: Json
+          geometry?: NonNullable<Json>
           id?: string
           name?: string
           origin_label?: string
@@ -515,6 +525,7 @@ export type Database = {
           updated_at: string
           value: number
         }
+        ComputedFields: never
         Insert: {
           description?: string
           key: string
@@ -535,6 +546,7 @@ export type Database = {
           earned_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           code: string
           earned_at?: string
@@ -561,6 +573,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role: Database["public"]["Enums"]["app_role"]
@@ -581,6 +594,7 @@ export type Database = {
           secret_hash: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -603,15 +617,14 @@ export type Database = {
     }
     Functions: {
       admin_save_route_import: { Args: { p: Json }; Returns: Json }
-      my_active_session: { Args: { p_secret: string; p_visitor: string }; Returns: Json }
-      admin_stats: { Args: never; Returns: Json }
+      admin_stats: { Args: Record<PropertyKey, never>; Returns: Json }
       award_achievements: { Args: { p_user: string }; Returns: undefined }
       claim_visitor: {
         Args: { p_secret: string; p_visitor: string }
         Returns: Json
       }
       credit_session: { Args: { p_session: string }; Returns: undefined }
-      delete_my_data: { Args: never; Returns: undefined }
+      delete_my_data: { Args: Record<PropertyKey, never>; Returns: undefined }
       distance_to_route: {
         Args: { p_lat: number; p_lng: number; p_route: string }
         Returns: number
@@ -620,7 +633,7 @@ export type Database = {
         Args: { p_secret: string; p_session: string; p_visitor: string }
         Returns: Json
       }
-      expire_stale: { Args: never; Returns: Json }
+      expire_stale: { Args: Record<PropertyKey, never>; Returns: Json }
       finalize_session: { Args: { p_session: string }; Returns: undefined }
       get_setting: { Args: { k: string }; Returns: number }
       group_estimate: {
@@ -644,8 +657,12 @@ export type Database = {
         Returns: number
       }
       in_service_area: { Args: { lat: number; lng: number }; Returns: boolean }
-      is_admin: { Args: never; Returns: boolean }
+      is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       level_for_xp: { Args: { p_xp: number }; Returns: string }
+      my_active_session: {
+        Args: { p_secret: string; p_visitor: string }
+        Returns: Json
+      }
       project_route: {
         Args: { geom: Json; plat: number; plng: number }
         Returns: {
@@ -655,9 +672,9 @@ export type Database = {
           total_m: number
         }[]
       }
-      public_map_groups: { Args: never; Returns: Json }
+      public_map_groups: { Args: Record<PropertyKey, never>; Returns: Json }
       public_settings: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           key: string
           value: number
@@ -676,7 +693,7 @@ export type Database = {
       }
       recompute_group: { Args: { p_group: string }; Returns: undefined }
       record_group_motion: { Args: { gid: string }; Returns: undefined }
-      register_visitor: { Args: never; Returns: Json }
+      register_visitor: { Args: Record<PropertyKey, never>; Returns: Json }
       route_distance_m: {
         Args: { p_lat: number; p_lng: number; p_route: string }
         Returns: number
@@ -688,7 +705,7 @@ export type Database = {
           lng: number
         }[]
       }
-      run_maintenance: { Args: never; Returns: undefined }
+      run_maintenance: { Args: Record<PropertyKey, never>; Returns: undefined }
       start_session: {
         Args: {
           p_accuracy: number
