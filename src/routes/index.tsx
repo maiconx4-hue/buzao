@@ -1,7 +1,8 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { ClientOnly, Link, createFileRoute } from "@tanstack/react-router";
-import { Bus, ChevronDown, ChevronUp, Clock, Crosshair, Info, LocateFixed, Radio, Settings, ShieldCheck, Signal, Square, User, X } from "lucide-react";
+import { Bus, ChevronDown, ChevronUp, Clock, Crosshair, Info, LocateFixed, Radio, Search, Settings, ShieldCheck, Signal, Square, User, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { useMapData, type BusGroup } from "@/hooks/useMapData";
 import { getBridge } from "@/lib/nativeGps";
 import { useGpsShare } from "@/hooks/useGpsShare";
@@ -12,6 +13,7 @@ import { levelLabel } from "@/lib/levels";
 import { ShareFlow } from "@/components/ShareFlow";
 import { IndicatorGrid } from "@/components/IndicatorGrid";
 import { friendlyError } from "@/lib/errors";
+import { filterRoutes, type SearchFilterMode } from "@/lib/routeSearch";
 
 const BusMap = lazy(() => import("@/components/map/BusMap"));
 
@@ -82,10 +84,22 @@ function Index() {
   const [nameTip, setNameTip] = useState<string | null>(null);
   const [locMsg, setLocMsg] = useState<string | null>(null);
   const [shareExpanded, setShareExpanded] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchMode, setSearchMode] = useState<SearchFilterMode>("all");
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (searchOpen) searchInputRef.current?.focus();
+  }, [searchOpen]);
 
   const timeout = settings["session_timeout_s"] ?? 60;
   const retention = settings["stale_retention_s"] ?? 900;
   const routeById = useMemo(() => new Map(routes.map((r) => [r.id, r])), [routes]);
+  const filteredRoutes = useMemo(
+    () => filterRoutes(routes, searchQuery, searchMode),
+    [routes, searchQuery, searchMode],
+  );
   const now = Date.now();
   const visibleGroups = groups
     .filter((g) => routeById.has(g.route_id))
@@ -141,6 +155,39 @@ function Index() {
     }
   };
 
+  const selectRoute = (routeId: string, toggleOff = false) => {
+    if (toggleOff && routeFilter === routeId) {
+      setRouteFilter(null);
+      setNameTip(null);
+      setSelectedGroup(null);
+      return;
+    }
+    setRouteFilter(routeId);
+    setNameTip(routeId);
+    const bus = visibleGroups.find((g) => g.route_id === routeId && g.state === "ativo");
+    if (bus) {
+      setSelectedGroup(bus.id);
+      setSelectedRoute(null);
+    } else {
+      setSelectedGroup(null);
+      setFitRoute({ id: routeId, key: Date.now() });
+    }
+  };
+
+  const searchPlaceholder: Record<SearchFilterMode, string> = {
+    all: "Buscar por nome, número ou operador…",
+    name: "Buscar pelo nome da linha…",
+    code: "Buscar pelo número da linha…",
+    operator: "Buscar pelo nome do operador…",
+  };
+
+  const searchModes: { id: SearchFilterMode; label: string }[] = [
+    { id: "all", label: "Todos" },
+    { id: "name", label: "Nome" },
+    { id: "code", label: "Número" },
+    { id: "operator", label: "Operador" },
+  ];
+
   return (
     <div className="relative h-[100dvh] w-full overflow-hidden">
       <ClientOnly fallback={<div className="absolute inset-0 bg-muted" />}>
@@ -185,7 +232,7 @@ function Index() {
       {/* Top bar */}
       <header
         ref={headerRef}
-        className="pointer-events-none absolute inset-x-0 top-0 z-[500] space-y-2 p-3"
+        className="pointer-events-none absolute inset-x-0 top-0 z-[550] space-y-2 p-3"
         style={{ background: "var(--gradient-header)" }}
       >
         <div className="pointer-events-auto flex items-center gap-2">
@@ -206,6 +253,22 @@ function Index() {
               {live === "online" ? "ao vivo" : live === "connecting" ? "conectando" : "offline"}
             </span>
           </div>
+          <Button
+            type="button"
+            size="icon"
+            variant={searchOpen ? "default" : "outline"}
+            className={`rounded-xl ${searchOpen ? "" : "bg-card/95"}`}
+            onClick={() => {
+              setSearchOpen((prev) => {
+                if (prev) setSearchQuery("");
+                return !prev;
+              });
+            }}
+            aria-label={searchOpen ? "Fechar busca" : "Buscar linha"}
+            aria-expanded={searchOpen}
+          >
+            {searchOpen ? <X /> : <Search />}
+          </Button>
           <Button
             asChild
             size="icon"
@@ -229,7 +292,105 @@ function Index() {
             </Link>
           </Button>
         </div>
-        {routes.length > 0 && (
+        {searchOpen && (
+          <div className="pointer-events-auto space-y-2 rounded-2xl bg-card/95 p-2.5 shadow-[var(--shadow-pop)] backdrop-blur">
+            <div className="relative flex items-center">
+              <Search className="pointer-events-none absolute left-3 size-4 text-muted-foreground" />
+              <Input
+                ref={searchInputRef}
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={searchPlaceholder[searchMode]}
+                className="h-9 rounded-xl bg-background pl-9 pr-8 text-sm"
+                aria-label="Campo de busca de linhas"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery("");
+                    searchInputRef.current?.focus();
+                  }}
+                  className="absolute right-2 rounded-full p-1 text-muted-foreground hover:text-foreground"
+                  aria-label="Limpar busca"
+                >
+                  <X className="size-3.5" />
+                </button>
+              )}
+            </div>
+            <div
+              role="group"
+              aria-label="Filtrar busca por"
+              className="flex flex-wrap items-center gap-1.5"
+            >
+              {searchModes.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  aria-pressed={searchMode === m.id}
+                  onClick={() => setSearchMode(m.id)}
+                  className={`rounded-full px-2.5 py-1 text-xs font-semibold transition ${
+                    searchMode === m.id
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-muted text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+            {searchQuery.trim().length > 0 && (
+              <div className="max-h-56 space-y-1 overflow-y-auto pt-1">
+                {filteredRoutes.length === 0 ? (
+                  <p className="px-2 py-2 text-xs text-muted-foreground">
+                    Nenhuma linha encontrada para “{searchQuery.trim()}”.
+                  </p>
+                ) : (
+                  filteredRoutes.map((r) => {
+                    const activeOnRoute = visibleGroups.filter(
+                      (g) => g.route_id === r.id && g.state === "ativo",
+                    ).length;
+                    return (
+                      <button
+                        key={r.id}
+                        type="button"
+                        onClick={() => {
+                          selectRoute(r.id);
+                          setSearchOpen(false);
+                          setSearchQuery("");
+                        }}
+                        className="flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition hover:bg-muted"
+                      >
+                        <span
+                          className="grid h-7 min-w-10 shrink-0 place-items-center rounded-lg px-1.5 text-xs font-bold text-primary-foreground"
+                          style={{ background: r.color }}
+                        >
+                          {r.code}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-xs font-semibold text-foreground">
+                            {r.name}
+                          </p>
+                          {r.description && (
+                            <p className="truncate text-[11px] text-muted-foreground">
+                              {r.description}
+                            </p>
+                          )}
+                        </div>
+                        {activeOnRoute > 0 && (
+                          <span className="shrink-0 rounded-full bg-live/15 px-2 py-0.5 text-[10px] font-semibold text-live">
+                            {activeOnRoute} ativo{activeOnRoute > 1 ? "s" : ""}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            )}
+          </div>
+        )}
+        {!searchOpen && routes.length > 0 && (
           <div className="pointer-events-auto -mx-3 flex gap-2 overflow-x-auto px-3 pb-1">
             <Chip
               active={!routeFilter}
@@ -245,33 +406,14 @@ function Index() {
                 key={r.id}
                 active={routeFilter === r.id}
                 color={r.color}
-                onClick={() => {
-                  if (routeFilter === r.id) {
-                    setRouteFilter(null);
-                    setNameTip(null);
-                    setSelectedGroup(null);
-                    return;
-                  }
-                  setRouteFilter(r.id);
-                  setNameTip(r.id);
-                  const bus = visibleGroups.find(
-                    (g) => g.route_id === r.id && g.state === "ativo",
-                  );
-                  if (bus) {
-                    setSelectedGroup(bus.id);
-                    setSelectedRoute(null);
-                  } else {
-                    setSelectedGroup(null);
-                    setFitRoute({ id: r.id, key: Date.now() });
-                  }
-                }}
+                onClick={() => selectRoute(r.id, true)}
               >
                 {r.code}
               </Chip>
             ))}
           </div>
         )}
-        {nameTip && routeById.get(nameTip) && (
+        {!searchOpen && nameTip && routeById.get(nameTip) && (
           <div className="pointer-events-auto mx-auto w-fit max-w-full rounded-full bg-card/95 px-3 py-1 text-xs font-medium text-foreground shadow-[var(--shadow-pop)] animate-in fade-in">
             {routeById.get(nameTip)!.code} · {routeById.get(nameTip)!.name}
           </div>
