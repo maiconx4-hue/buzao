@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { MapPin, ShieldAlert, Users } from "lucide-react";
+import { Award, LogIn, MapPin, ShieldAlert, Users } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -21,6 +21,7 @@ type Props = {
   settings: Settings;
   initialRouteId: string | null;
   targetGroupId: string | null;
+  signedIn: boolean;
   onConfirm: (routeId: string, targetGroupId: string | null) => void;
   busy: boolean;
 };
@@ -33,6 +34,7 @@ export function ShareFlow({
   settings,
   initialRouteId,
   targetGroupId,
+  signedIn,
   onConfirm,
   busy,
 }: Props) {
@@ -148,6 +150,32 @@ export function ShareFlow({
               </div>
             ) : null}
 
+            {!signedIn && (
+              <div className="space-y-2.5 rounded-xl border border-primary/30 bg-primary/5 p-3 text-sm">
+                <div className="flex gap-2">
+                  <Award className="mt-0.5 size-4 shrink-0 text-primary" />
+                  <div className="space-y-1">
+                    <p className="font-semibold text-foreground">
+                      Entre na conta para ganhar XP e medalhas
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Você pode ajudar o mapa como anônimo, mas seu progresso só fica salvo no perfil
+                      quando você entra na sua conta.
+                    </p>
+                  </div>
+                </div>
+                <Button asChild size="sm" className="w-full">
+                  <Link
+                    to="/auth"
+                    search={{ next: "/" }}
+                    onClick={() => onOpenChange(false)}
+                  >
+                    <LogIn /> Entrar ou criar conta
+                  </Link>
+                </Button>
+              </div>
+            )}
+
             <div className="space-y-2 text-sm">
               <p className="font-semibold">Como seus dados são usados</p>
               <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
@@ -202,7 +230,12 @@ export function ShareFlow({
                 disabled={!agree || !routeId || busy}
                 onClick={() => routeId && onConfirm(routeId, targetGroupId)}
               >
-                <MapPin /> {busy ? "Obtendo GPS…" : "Permitir GPS e compartilhar"}
+                <MapPin />{" "}
+                {busy
+                  ? "Obtendo GPS…"
+                  : signedIn
+                    ? "Permitir GPS e compartilhar"
+                    : "Continuar anônimo e compartilhar"}
               </Button>
             </div>
           </>

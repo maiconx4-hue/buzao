@@ -14,8 +14,10 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { supabase } from "@/integrations/supabase/client";
 import { Toaster } from "@/components/ui/sonner";
+import { toast } from "sonner";
 import { GpsShareProvider } from "@/hooks/useGpsShare";
 import { AdsConsentBanner } from "@/components/AdsConsentBanner";
+import { claimAnonymousProgress, clearVisitor } from "@/lib/visitor";
 
 function NotFoundComponent() {
   return (
@@ -127,12 +129,49 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
   useEffect(() => {
+    let alive = true;
+    const syncAnonymousProgress = async () => {
+      const res = await claimAnonymousProgress();
+      if (!alive || !res) return;
+      if (res.credited_sessions > 0) {
+        queryClient.invalidateQueries({ queryKey: ["my-profile"] });
+        toast.success(
+          res.credited_xp > 0
+            ? `+${res.credited_xp} XP recuperados de ${res.credited_sessions} viagem(ns) anônima(s)!`
+            : `${res.credited_sessions} viagem(ns) anônima(s) vinculada(s) à sua conta.`,
+        );
+      } else if (res.claimed_sessions > 0) {
+        queryClient.invalidateQueries({ queryKey: ["my-profile"] });
+        toast.success("Progresso anônimo deste aparelho vinculado à sua conta.");
+      }
+    };
+
+    void supabase.auth.getUser().then(({ data }) => {
+      if (alive && data.user) void syncAnonymousProgress();
+    });
+
     const { data } = supabase.auth.onAuthStateChange((event) => {
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
       router.invalidate();
+      if (event === "SIGNED_IN") {
+        window.setTimeout(() => {
+          if (alive) void syncAnonymousProgress();
+        }, 0);
+      } else if (event === "SIGNED_OUT") {
+        let hasActiveSession = false;
+        try {
+          hasActiveSession = Boolean(sessionStorage.getItem("busmap.session.v1"));
+        } catch {
+          hasActiveSession = false;
+        }
+        if (!hasActiveSession) clearVisitor();
+      }
     });
-    return () => data.subscription.unsubscribe();
-  }, [router]);
+    return () => {
+      alive = false;
+      data.subscription.unsubscribe();
+    };
+  }, [router, queryClient]);
 
   return (
     <QueryClientProvider client={queryClient}>

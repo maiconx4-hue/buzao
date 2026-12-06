@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Award, Link2, LogOut, Trash2 } from "lucide-react";
+import { ArrowLeft, Award, LogOut, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,6 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Progress } from "@/components/ui/progress";
 import { levelForXp } from "@/lib/levels";
-import { readVisitor } from "@/lib/visitor";
 import { friendlyError } from "@/lib/errors";
 import { deleteMyAccount } from "@/lib/account.functions";
 
@@ -94,25 +93,6 @@ function Profile() {
       return;
     }
     toast.success("Perfil atualizado.");
-    qc.invalidateQueries({ queryKey: ["my-profile"] });
-  };
-  const link = async () => {
-    const v = readVisitor();
-    if (!v) {
-      toast.info("Este navegador não tem progresso anônimo para vincular.");
-      return;
-    }
-    const { data, error } = await supabase.rpc("claim_visitor", {
-      p_visitor: v.visitor_id,
-      p_secret: v.secret,
-    });
-    if (error) {
-      toast.error(friendlyError(error));
-      return;
-    }
-    toast.success(
-      `Dispositivo vinculado. ${(data as { credited_sessions: number }).credited_sessions} sessão(ões) creditada(s).`,
-    );
     qc.invalidateQueries({ queryKey: ["my-profile"] });
   };
   const logout = async () => {
@@ -227,17 +207,6 @@ function Profile() {
           <Switch checked={anon} onCheckedChange={setAnon} />
         </label>
         <Button onClick={save}>Salvar</Button>
-      </section>
-
-      <section className="space-y-2 rounded-2xl border bg-card p-4 text-sm">
-        <h2 className="font-bold">Progresso anônimo deste aparelho</h2>
-        <p className="text-muted-foreground">
-          Sessões feitas sem conta ficam ligadas a um segredo salvo neste navegador. Vincule-as
-          agora — o progresso se perde se você limpar os dados do navegador ou trocar de aparelho.
-        </p>
-        <Button variant="outline" onClick={link}>
-          <Link2 /> Vincular este dispositivo
-        </Button>
       </section>
 
       <section className="flex flex-col gap-2">

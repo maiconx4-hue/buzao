@@ -590,6 +590,7 @@ function Index() {
         settings={settings}
         initialRouteId={shareCtx.route}
         targetGroupId={shareCtx.group}
+        signedIn={!!user}
         onConfirm={(r, g) => {
           setShareCtx((c) => ({ ...c, route: r }));
           confirmShare(r, g);
