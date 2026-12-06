@@ -14,6 +14,7 @@ import { ShareFlow } from "@/components/ShareFlow";
 import { IndicatorGrid } from "@/components/IndicatorGrid";
 import { friendlyError } from "@/lib/errors";
 import { filterRoutes, type SearchFilterMode } from "@/lib/routeSearch";
+import { showAdminNavigation } from "@/lib/adminNavigation";
 
 const BusMap = lazy(() => import("@/components/map/BusMap"));
 
@@ -235,29 +236,30 @@ function Index() {
         className="pointer-events-none absolute inset-x-0 top-0 z-[550] space-y-2 p-3"
         style={{ background: "var(--gradient-header)" }}
       >
-        <div className="pointer-events-auto flex items-center gap-2">
-          <div className="flex flex-1 items-center gap-2 rounded-2xl bg-card/95 px-3 py-2 shadow-[var(--shadow-pop)] backdrop-blur">
-            <span className="grid size-8 place-items-center rounded-lg bg-accent text-accent-foreground">
+        <div className="pointer-events-auto flex items-center gap-2 rounded-2xl bg-card/95 px-2 py-2 shadow-[var(--shadow-pop)] backdrop-blur">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent text-accent-foreground">
               <Bus className="size-4" />
             </span>
-            <div className="leading-tight">
+            <div className="min-w-0 leading-tight">
               <h1 className="text-base font-bold">Bus AP</h1>
               <p className="text-[11px] text-muted-foreground">
                 Posições colaborativas
               </p>
+              <span
+                className={`flex items-center gap-1 text-[11px] ${live === "online" ? "text-live" : "text-muted-foreground"}`}
+              >
+                <Radio className="size-3 shrink-0" />{" "}
+                {live === "online" ? "ao vivo" : live === "connecting" ? "conectando" : "offline"}
+              </span>
             </div>
-            <span
-              className={`ml-auto flex items-center gap-1 text-[11px] ${live === "online" ? "text-live" : "text-muted-foreground"}`}
-            >
-              <Radio className="size-3" />{" "}
-              {live === "online" ? "ao vivo" : live === "connecting" ? "conectando" : "offline"}
-            </span>
           </div>
+          <div className="flex shrink-0 items-center gap-1">
           <Button
             type="button"
             size="icon"
-            variant={searchOpen ? "default" : "outline"}
-            className={`rounded-xl ${searchOpen ? "" : "bg-card/95"}`}
+            variant={searchOpen ? "default" : "ghost"}
+            className="rounded-lg"
             onClick={() => {
               setSearchOpen((prev) => {
                 if (prev) setSearchQuery("");
@@ -265,6 +267,7 @@ function Index() {
               });
             }}
             aria-label={searchOpen ? "Fechar busca" : "Buscar linha"}
+            title={searchOpen ? "Fechar busca" : "Buscar linha"}
             aria-expanded={searchOpen}
           >
             {searchOpen ? <X /> : <Search />}
@@ -272,25 +275,28 @@ function Index() {
           <Button
             asChild
             size="icon"
-            variant="outline"
-            className="rounded-xl bg-card/95"
+            variant="ghost"
+            className="rounded-lg"
             aria-label={user ? "Meu perfil" : "Entrar"}
+            title={user ? "Meu perfil" : "Entrar"}
           >
             <Link to={user ? "/perfil" : "/auth"}>
               <User />
             </Link>
           </Button>
-          <Button
+          {showAdminNavigation(user, isAdmin) && <Button
             asChild
             size="icon"
-            variant="outline"
-            className="rounded-xl bg-card/95"
+            variant="ghost"
+            className="rounded-lg text-primary"
             aria-label="Administração"
+            title="Administração"
           >
-            <Link to="/admin" className={isAdmin ? "text-primary" : ""}>
+            <Link to="/admin">
               <Settings />
             </Link>
-          </Button>
+          </Button>}
+          </div>
         </div>
         {searchOpen && (
           <div className="pointer-events-auto space-y-2 rounded-2xl bg-card/95 p-2.5 shadow-[var(--shadow-pop)] backdrop-blur">
