@@ -236,24 +236,22 @@ function Index() {
         className="pointer-events-none absolute inset-x-0 top-0 z-[550] space-y-2 p-3"
         style={{ background: "var(--gradient-header)" }}
       >
-        <div className="pointer-events-auto flex items-center gap-2 rounded-2xl bg-card/95 px-2 py-2 shadow-[var(--shadow-pop)] backdrop-blur">
-          <div className="flex min-w-0 flex-1 items-center gap-2">
-            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent text-accent-foreground">
-              <Bus className="size-4" />
+        <div className="pointer-events-auto flex items-center gap-2.5 rounded-3xl bg-card/95 px-3 py-2.5 shadow-[var(--shadow-pop)] backdrop-blur">
+          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground">
+            <Bus className="size-5" />
+          </span>
+          <div className="min-w-0 leading-tight">
+            <h1 className="text-base font-bold">Bus AP</h1>
+            <span
+              className={`flex items-center gap-1 text-[11px] ${live === "online" ? "text-live" : "text-muted-foreground"}`}
+            >
+              <Radio className="size-3 shrink-0" />{" "}
+              {live === "online" ? "ao vivo" : live === "connecting" ? "conectando" : "offline"}
             </span>
-            <div className="min-w-0 leading-tight">
-              <h1 className="text-base font-bold">Bus AP</h1>
-              <p className="text-[11px] text-muted-foreground">
-                Posições colaborativas
-              </p>
-              <span
-                className={`flex items-center gap-1 text-[11px] ${live === "online" ? "text-live" : "text-muted-foreground"}`}
-              >
-                <Radio className="size-3 shrink-0" />{" "}
-                {live === "online" ? "ao vivo" : live === "connecting" ? "conectando" : "offline"}
-              </span>
-            </div>
           </div>
+          <p className="min-w-0 flex-1 truncate text-center text-xs text-muted-foreground sm:text-sm">
+            Posições colaborativas
+          </p>
           <div className="flex shrink-0 items-center gap-1">
           <Button
             type="button"
