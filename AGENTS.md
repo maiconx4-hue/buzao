@@ -10,6 +10,7 @@
 <!-- LOVABLE:END -->
 
 ## Architecture rules
+- Nearby-line discovery uses public route polylines in `src/lib/nearbyRoutes.ts`, independently of GPS sharing and scoring. Why: proximity browsing must not expose or alter personal travel history.
 - Admin navigation visibility is presentation-only and requires the designated account plus the existing is_admin result; keep database authorization unchanged. Why: hiding a button must not replace server-side access checks.
 - All GPS writes go through SECURITY DEFINER RPCs (register_visitor/start_session/push_update/end_session) that verify the device secret; tables holding personal data have no anon/authenticated write grants. Why: anonymous sharing without trusting the client.
 - XP, levels, grouping and validation are computed only in SQL functions; `src/lib/levels.ts` merely mirrors thresholds for display. Why: users must not alter scoring.

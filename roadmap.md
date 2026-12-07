@@ -1,4 +1,5 @@
 - [x] Sincronizar confirmações da RPC nativa sem alterar START_GPS/STOP_GPS/GPS_UPDATE/SESSION_STARTED.
+- [x] Mostrar e selecionar linhas próximas ao botão de localização e destacar o nome selecionado; validar testes e mapa.
 - [x] Testar confirmação, expiração, encerramento e compatibilidade automaticamente; aparelho Android depende dos novos blocos/serviço.
 - [x] Detalhar os blocos do App Inventor e os limites do GPS em segundo plano.
 - [ ] Calcular movimento agregado com GPS válido por pelo menos 3 minutos, sem expor histórico pessoal.

@@ -15,6 +15,7 @@ import { IndicatorGrid } from "@/components/IndicatorGrid";
 import { friendlyError } from "@/lib/errors";
 import { filterRoutes, type SearchFilterMode } from "@/lib/routeSearch";
 import { showAdminNavigation } from "@/lib/adminNavigation";
+import { findNearbyRoutes } from "@/lib/nearbyRoutes";
 
 const BusMap = lazy(() => import("@/components/map/BusMap"));
 
@@ -80,6 +81,8 @@ function Index() {
     group: null,
   });
   const [userPos, setUserPos] = useState<LatLng | null>(null);
+  const [nearbyPosition, setNearbyPosition] = useState<LatLng | null>(null);
+  const [locating, setLocating] = useState(false);
   const [focus, setFocus] = useState<{ pos: LatLng; zoom: number; key: number } | null>(null);
   const [fitRoute, setFitRoute] = useState<{ id: string; key: number } | null>(null);
   const [nameTip, setNameTip] = useState<string | null>(null);
@@ -123,22 +126,38 @@ function Index() {
   // Ao seguir um ônibus, a linha dele aparece mesmo sem escolher a linha no filtro.
   const lineRouteId = routeFilter ?? followedGroup?.route_id ?? null;
   const routeDetail = routeById.get(selectedRoute ?? "") ?? null;
+  const nearbyRoutes = useMemo(
+    () => nearbyPosition ? findNearbyRoutes(routes, nearbyPosition) : [],
+    [routes, nearbyPosition],
+  );
+  const nearbyRouteIds = useMemo(() => nearbyRoutes.map((r) => r.id), [nearbyRoutes]);
+  const highlightedRoute = routeById.get(lineRouteId ?? nameTip ?? "");
 
   const locate = () => {
     setLocMsg(null);
     if (!("geolocation" in navigator)) return setLocMsg("Este navegador não oferece localização.");
+    setLocating(true);
     navigator.geolocation.getCurrentPosition(
       (p) => {
         const pos: LatLng = [p.coords.latitude, p.coords.longitude];
         setUserPos(pos);
+        setLocating(false);
+        setNearbyPosition(pos);
+        setRouteFilter(null);
+        setNameTip(null);
+        setSelectedGroup(null);
+        setSelectedRoute(null);
+        setSearchOpen(false);
         setFocus({ pos, zoom: 16, key: Date.now() });
       },
-      (e) =>
+      (e) => {
+        setLocating(false);
         setLocMsg(
           e.code === 1
             ? "Permissão de localização negada."
             : "Não foi possível obter sua localização.",
-        ),
+        );
+      },
       { enableHighAccuracy: true, timeout: 15000 },
     );
   };
@@ -165,6 +184,7 @@ function Index() {
     }
     setRouteFilter(routeId);
     setNameTip(routeId);
+    setSelectedRoute(null);
     const bus = visibleGroups.find((g) => g.route_id === routeId && g.state === "ativo");
     if (bus) {
       setSelectedGroup(bus.id);
@@ -211,18 +231,25 @@ function Index() {
               return { ...g, lat, lng, code: r.code, color: r.color };
             })}
             selectedRouteId={routeFilter}
+            nearbyRouteIds={nearbyRouteIds}
             userPos={userPos}
             focus={focus}
             fitRoute={fitRoute}
-            onMapClick={() => setNameTip(null)}
             followId={followedId}
             lineRouteId={lineRouteId}
             insets={{ top: headerH, bottom: sheetH }}
             onSelectGroup={(id) => {
               setSelectedGroup(id);
               setSelectedRoute(null);
+              const selected = visibleGroups.find((g) => g.id === id);
+              if (selected) {
+                setRouteFilter(selected.route_id);
+                setNameTip(selected.route_id);
+              }
             }}
             onSelectRoute={(id) => {
+              setRouteFilter(id);
+              setNameTip(id);
               setSelectedRoute(id);
               setSelectedGroup(null);
             }}
@@ -401,25 +428,36 @@ function Index() {
               onClick={() => {
                 setRouteFilter(null);
                 setNameTip(null);
+                setNearbyPosition(null);
+                setSelectedGroup(null);
+                setSelectedRoute(null);
               }}
             >
               Todas
             </Chip>
-            {routes.map((r) => (
+            {(nearbyPosition ? nearbyRoutes : routes).map((r) => (
               <Chip
                 key={r.id}
                 active={routeFilter === r.id}
                 color={r.color}
                 onClick={() => selectRoute(r.id, true)}
               >
-                {r.code}
+                {r.code}{nearbyPosition ? ` · ${r.name}` : ""}
               </Chip>
             ))}
           </div>
         )}
-        {!searchOpen && nameTip && routeById.get(nameTip) && (
-          <div className="pointer-events-auto mx-auto w-fit max-w-full rounded-full bg-card/95 px-3 py-1 text-xs font-medium text-foreground shadow-[var(--shadow-pop)] animate-in fade-in">
-            {routeById.get(nameTip)!.code} · {routeById.get(nameTip)!.name}
+        {!searchOpen && nearbyPosition && (
+          <p role="status" className="mx-auto w-fit max-w-full rounded-full bg-card/95 px-3 py-1 text-xs font-semibold text-primary">
+            {loading ? "Buscando linhas próximas…" : nearbyRoutes.length
+              ? `${nearbyRoutes.length} linha${nearbyRoutes.length > 1 ? "s" : ""} a até 300 m de você`
+              : "Nenhuma linha a até 300 m da sua localização"}
+          </p>
+        )}
+        {!searchOpen && highlightedRoute && (
+          <div role="status" aria-label="Linha selecionada" className="selected-route-name pointer-events-auto mx-auto flex w-fit max-w-full items-center gap-2 rounded-full border-2 border-primary bg-card px-4 py-2 text-base font-bold leading-snug text-foreground shadow-[var(--shadow-pop)]">
+            <span aria-hidden="true" className="selected-route-light size-2.5 shrink-0 rounded-full bg-live" />
+            <span className="min-w-0 break-words">{highlightedRoute.code} · {highlightedRoute.name}</span>
           </div>
         )}
       </header>
@@ -556,6 +594,8 @@ function Index() {
                   size="icon"
                   className="size-11 rounded-xl"
                   onClick={locate}
+                  disabled={locating}
+                  aria-busy={locating}
                   aria-label="Centralizar na minha localização"
                 >
                   <LocateFixed />
@@ -622,15 +662,18 @@ function Chip({
   onClick: () => void;
 }) {
   return (
-    <button
+    <Button
+      type="button"
+      variant="outline"
+      aria-pressed={active}
       onClick={onClick}
-      className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold shadow-sm transition ${
+      className={`flex h-auto max-w-[85vw] shrink-0 items-center gap-1.5 whitespace-normal rounded-full border px-3 py-1.5 text-xs font-semibold shadow-sm transition ${
         active ? "border-primary bg-primary text-primary-foreground" : "bg-card/95 text-foreground"
       }`}
     >
       {color && <span className="size-2.5 rounded-full" style={{ background: color }} />}
       {children}
-    </button>
+    </Button>
   );
 }
 

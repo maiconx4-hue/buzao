@@ -32,6 +32,7 @@ type Props = {
   routes: MapRoute[];
   groups: MapGroup[];
   selectedRouteId: string | null;
+  nearbyRouteIds?: string[];
   userPos: LatLng | null;
   focus: { pos: LatLng; zoom: number; key: number } | null;
   followId?: string | null;
@@ -76,6 +77,7 @@ export default function BusMap({
   routes,
   groups,
   selectedRouteId,
+  nearbyRouteIds = [],
   userPos,
   focus,
   followId = null,
@@ -93,6 +95,7 @@ export default function BusMap({
   const routeLayer = useRef<L.LayerGroup | null>(null);
   const groupLayer = useRef<L.LayerGroup | null>(null);
   const meLayer = useRef<L.LayerGroup | null>(null);
+  const [ready, setReady] = useState(false);
   const cb = useRef({ onSelectGroup, onSelectRoute, onMapClick });
   cb.current = { onSelectGroup, onSelectRoute, onMapClick };
 
@@ -150,6 +153,7 @@ export default function BusMap({
       meLayer.current = L.layerGroup().addTo(m);
       m.on("click", () => cb.current.onMapClick?.());
       map.current = m;
+      setReady(true);
     };
 
     if (apiKey) {
@@ -177,16 +181,16 @@ export default function BusMap({
     const layer = routeLayer.current;
     if (!layer) return;
     layer.clearLayers();
-    // A linha aparece quando o usuário escolhe uma linha ou segue um ônibus dela.
     const activeLineId = lineRouteId ?? selectedRouteId;
     routes.forEach((r) => {
-      if (r.id !== activeLineId) return;
+      if (r.id !== activeLineId && !nearbyRouteIds.includes(r.id)) return;
       if (!isLatLngArray(r.geometry) || r.geometry.length < 2) return;
-      L.polyline(r.geometry, { color: r.color, weight: 6, opacity: 0.85 })
+      const selected = r.id === activeLineId;
+      L.polyline(r.geometry, { color: r.color, weight: selected ? 8 : 5, opacity: selected || !activeLineId ? 0.9 : 0.45, bubblingMouseEvents: false })
         .on("click", () => cb.current.onSelectRoute(r.id))
         .addTo(layer);
     });
-  }, [routes, selectedRouteId, lineRouteId]);
+  }, [routes, selectedRouteId, lineRouteId, nearbyRouteIds, ready]);
 
   useEffect(() => {
     const layer = groupLayer.current;
@@ -215,7 +219,7 @@ export default function BusMap({
         .on("click", () => cb.current.onSelectGroup(g.id))
         .addTo(layer);
     });
-  }, [groups, selectedRouteId]);
+  }, [groups, selectedRouteId, ready]);
 
   useEffect(() => {
     const layer = meLayer.current;
@@ -229,11 +233,17 @@ export default function BusMap({
           iconSize: [16, 16],
         }),
       }).addTo(layer);
-  }, [userPos]);
+  }, [userPos, ready]);
 
   useEffect(() => {
-    if (focus && map.current) map.current.flyTo(focus.pos, focus.zoom, { duration: 0.8 });
-  }, [focus]);
+    const m = map.current;
+    if (!focus || !m) return;
+    const point = m.project(focus.pos, focus.zoom);
+    const offset = Math.max(-m.getSize().y / 3, Math.min(m.getSize().y / 3, (bottomInset - topInset) / 2));
+    m.flyTo(m.unproject(L.point(point.x, point.y + offset), focus.zoom), focus.zoom, { duration: 0.8 });
+    // Insets position the requested focus once, without re-centering after selection.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus, ready]);
 
   useEffect(() => {
     if (!fitRoute || !map.current) return;
@@ -250,7 +260,7 @@ export default function BusMap({
           : { padding: [40, 140], duration: 0.8 },
       );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fitRoute]);
+  }, [fitRoute, ready]);
 
   // Follow mode: keep the followed bus centered; a user drag pauses it.
   const [paused, setPaused] = useState(false);
@@ -264,7 +274,7 @@ export default function BusMap({
     return () => {
       m.off("dragstart", onDrag);
     };
-  }, []);
+  }, [ready]);
   const lat = followed?.lat;
   const lng = followed?.lng;
   // Deslocamento vertical para o ônibus ficar na parte visível (entre o topo e o painel de baixo).
@@ -279,7 +289,7 @@ export default function BusMap({
     const target = m.unproject(L.point(p.x, p.y + dy), zoom);
     if (zoom !== m.getZoom()) m.setView(target, zoom, { animate: true });
     else m.panTo(target, { animate: true, duration: 0.8 });
-  }, [lat, lng, paused, offsetY]);
+  }, [lat, lng, paused, offsetY, ready]);
 
   const lineId = lineRouteId ?? selectedRouteId;
   const lineRoute = lineId ? routes.find((x) => x.id === lineId) : undefined;
@@ -305,13 +315,14 @@ export default function BusMap({
         <button
           type="button"
           onClick={() => setPaused(false)}
-          className="absolute left-1/2 top-28 z-[500] flex -translate-x-1/2 items-center gap-2 rounded-full border border-primary bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-lg"
+          style={{ top: topInset + 8 }}
+          className="absolute left-1/2 z-[500] flex -translate-x-1/2 items-center gap-2 rounded-full border border-primary bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-lg"
         >
           <Crosshair className="size-4" /> Seguir ônibus {followed.code}
         </button>
       )}
       {followed && !paused && (
-        <div className="absolute left-1/2 top-28 z-[500] flex -translate-x-1/2 items-center gap-2">
+        <div style={{ top: topInset + 8 }} className="absolute left-1/2 z-[500] flex -translate-x-1/2 items-center gap-2">
           <span className="pointer-events-none rounded-full bg-card/95 px-3 py-1 text-xs font-semibold text-foreground shadow">
             Seguindo ônibus {followed.code}
           </span>

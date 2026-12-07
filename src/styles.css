@@ -211,3 +211,33 @@
   font-family: var(--font-sans);
   background: var(--muted);
 }
+
+.selected-route-name {
+  position: relative;
+  isolation: isolate;
+}
+.selected-route-name::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  z-index: -1;
+  border: 2px solid var(--live);
+  border-radius: inherit;
+  pointer-events: none;
+  animation: selected-route-glow 2.6s ease-in-out infinite;
+}
+.selected-route-light {
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--live) 20%, transparent);
+  animation: selected-route-light 2.6s ease-in-out infinite;
+}
+@keyframes selected-route-glow {
+  0%, 100% { opacity: 0.45; box-shadow: 0 0 4px color-mix(in oklab, var(--live) 25%, transparent); }
+  50% { opacity: 1; box-shadow: 0 0 12px color-mix(in oklab, var(--live) 45%, transparent); }
+}
+@keyframes selected-route-light {
+  0%, 100% { opacity: 0.65; }
+  50% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .selected-route-name::before, .selected-route-light { animation: none; }
+}
