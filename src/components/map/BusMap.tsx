@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from "react";
+import { createRoot } from "react-dom/client";
 import { Crosshair } from "lucide-react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { MACAPA_CENTER, isLatLngArray, type LatLng } from "@/lib/geo";
 import type { GroupState } from "@/lib/freshness";
+import { Button } from "@/components/ui/button";
+import { measureRoute, pointAlongRoute, routeLabelCandidates, visibleRouteSegments, type ScreenSegment } from "@/lib/routeFlow";
 
 if (typeof window !== "undefined") {
   (window as any).L = L;
@@ -16,7 +19,7 @@ import GoogleMutant from "leaflet.gridlayer.googlemutant/src/Leaflet.GoogleMutan
 const BUS_SVG =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6v6"/><path d="M15 6v6"/><path d="M2 12h19.6"/><path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h3"/><circle cx="7" cy="18" r="2"/><path d="M9 18h5"/><circle cx="16" cy="18" r="2"/></svg>';
 
-export type MapRoute = { id: string; code: string; color: string; geometry: unknown };
+export type MapRoute = { id: string; code: string; name?: string; color: string; geometry: unknown };
 export type MapGroup = {
   id: string;
   route_id: string;
@@ -179,18 +182,121 @@ export default function BusMap({
 
   useEffect(() => {
     const layer = routeLayer.current;
-    if (!layer) return;
+    const m = map.current;
+    if (!layer || !m) return;
     layer.clearLayers();
-    const activeLineId = lineRouteId ?? selectedRouteId;
-    routes.forEach((r) => {
-      if (r.id !== activeLineId && !nearbyRouteIds.includes(r.id)) return;
-      if (!isLatLngArray(r.geometry) || r.geometry.length < 2) return;
+    const activeLineId = selectedRouteId ?? lineRouteId;
+    const shown = routes.filter((r) => (r.id === activeLineId || nearbyRouteIds.includes(r.id))
+      && isLatLngArray(r.geometry) && r.geometry.length >= 2)
+      .sort((a, b) => Number(a.id === activeLineId) - Number(b.id === activeLineId));
+    const labels: { route: MapRoute; marker: L.Marker; element: HTMLDivElement }[] = [];
+    const roots: ReturnType<typeof createRoot>[] = [];
+    shown.forEach((r) => {
+      if (!isLatLngArray(r.geometry)) return;
       const selected = r.id === activeLineId;
-      L.polyline(r.geometry, { color: r.color, weight: selected ? 8 : 5, opacity: selected || !activeLineId ? 0.9 : 0.45, bubblingMouseEvents: false })
+      if (selected) {
+        L.polyline(r.geometry, { color: r.color, weight: 17, opacity: 0.25,
+          interactive: false, className: "route-line-glow" }).addTo(layer);
+      }
+      L.polyline(r.geometry, { color: r.color, weight: selected ? 7 : 4,
+        opacity: selected ? 1 : activeLineId ? 0.14 : 0.45, bubblingMouseEvents: false,
+        className: selected ? "route-line-selected" : "route-line-muted" })
         .on("click", () => cb.current.onSelectRoute(r.id))
         .addTo(layer);
+
+      const element = document.createElement("div");
+      element.className = `route-map-label ${selected ? "is-selected" : ""}`;
+      // React text nodes keep names safe: never interpolate route data into HTML.
+      const root = createRoot(element);
+      roots.push(root);
+      root.render(<Button variant="ghost" className="route-label-button"
+        aria-label={`Selecionar linha ${r.code} — ${r.name ?? r.code}`}
+        aria-pressed={selected}
+        title={`${r.code} — ${r.name ?? r.code}`}
+        onClick={(event) => { event.stopPropagation(); cb.current.onSelectRoute(r.id); }}>
+        <strong className="route-label-code">{r.code}</strong>
+        <span className="route-label-name">{r.name ?? r.code}</span>
+      </Button>);
+      L.DomEvent.disableClickPropagation(element);
+      L.DomEvent.disableScrollPropagation(element);
+      const marker = L.marker([0, 0], {
+        icon: L.divIcon({ html: element, className: "route-label-anchor", iconSize: [180, 48], iconAnchor: [90, 56] }),
+        keyboard: false, bubblingMouseEvents: false, zIndexOffset: selected ? 1000 : 100,
+      });
+      labels.push({ route: r, marker, element });
     });
-  }, [routes, selectedRouteId, lineRouteId, nearbyRouteIds, ready]);
+
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.classList.add("route-flow-overlay");
+    svg.setAttribute("aria-hidden", "true");
+    m.getContainer().append(svg);
+    const arrows: SVGPathElement[] = [];
+    let visibleSegments: ScreenSegment[] = [];
+    let frame = 0;
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const activeRoute = shown.find((r) => r.id === activeLineId);
+    const project = (r: MapRoute) => measureRoute(isLatLngArray(r.geometry)
+      ? r.geometry.map((p) => m.latLngToContainerPoint(p)) : []);
+    const updateView = () => {
+      const size = m.getSize();
+      svg.setAttribute("viewBox", `0 0 ${size.x} ${size.y}`);
+      visibleSegments = activeRoute ? visibleRouteSegments(project(activeRoute).segments,
+        { left: -10, top: -10, right: size.x + 10, bottom: size.y + 10 }) : [];
+      const occupied: { x: number; y: number }[] = [];
+      // Selected label wins collisions. Anchor on an uncovered, visible piece of its line.
+      [...labels].reverse().forEach(({ route, marker, element }) => {
+        element.classList.toggle("is-compact", m.getZoom() < 13);
+        const candidates = routeLabelCandidates(project(route).segments, {
+          left: 12, right: size.x - 12,
+          top: topInset + 56, bottom: size.y - bottomInset - 12,
+        });
+        const centerX = (x: number) => Math.max(96, Math.min(size.x - 96, x));
+        const anchor = candidates.find((p) => occupied.every((q) => Math.abs(centerX(p.x) - q.x) > 190 || Math.abs(p.y - q.y) > 65));
+        if (!anchor) { layer.removeLayer(marker); return; }
+        occupied.push({ x: centerX(anchor.x), y: anchor.y });
+        element.style.setProperty("--label-shift", `${centerX(anchor.x) - anchor.x}px`);
+        marker.setLatLng(m.containerPointToLatLng(L.point(anchor.x, anchor.y)));
+        if (!layer.hasLayer(marker)) marker.addTo(layer);
+      });
+    };
+    const animate = (now: number) => {
+      const phase = motion.matches ? 35 : (now * 0.035) % 70;
+      const positions = visibleSegments.flatMap((segment) => {
+        const points = [];
+        for (let distance = Math.ceil((segment.start - phase) / 70) * 70 + phase;
+          distance <= segment.start + segment.length; distance += 70) {
+          const point = pointAlongRoute([segment], distance);
+          if (point) points.push(point);
+        }
+        return points;
+      }).slice(0, 160);
+      while (arrows.length > positions.length) arrows.pop()?.remove();
+      while (arrows.length < positions.length) {
+        const arrow = document.createElementNS(svg.namespaceURI, "path") as SVGPathElement;
+        arrow.setAttribute("d", "M -6 -5 L 0 0 L -6 5");
+        arrow.classList.add("route-flow-arrow");
+        svg.append(arrow);
+        arrows.push(arrow);
+      }
+      positions.forEach((point, index) => {
+        const arrow = arrows[index];
+        if (!arrow) return;
+        arrow.setAttribute("visibility", "visible");
+        arrow.setAttribute("transform", `translate(${point.x} ${point.y}) rotate(${point.angle})`);
+      });
+      frame = requestAnimationFrame(animate);
+    };
+    updateView();
+    m.on("move zoom resize", updateView);
+    frame = requestAnimationFrame(animate);
+    return () => {
+      cancelAnimationFrame(frame);
+      m.off("move zoom resize", updateView);
+      svg.remove();
+      layer.clearLayers();
+      queueMicrotask(() => roots.forEach((root) => root.unmount()));
+    };
+  }, [routes, selectedRouteId, lineRouteId, nearbyRouteIds, ready, topInset, bottomInset]);
 
   useEffect(() => {
     const layer = groupLayer.current;

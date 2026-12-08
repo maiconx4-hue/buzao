@@ -241,3 +241,85 @@
 @media (prefers-reduced-motion: reduce) {
   .selected-route-name::before, .selected-route-light { animation: none; }
 }
+
+/* Selected route: a steady core, breathing halo and directional screen-space arrows. */
+.route-line-glow { animation: route-trace-glow 2.4s ease-in-out infinite; }
+@keyframes route-trace-glow {
+  0%, 100% { stroke-opacity: 0.18; stroke-width: 14; }
+  50% { stroke-opacity: 0.42; stroke-width: 19; }
+}
+.route-flow-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 450;
+  overflow: hidden;
+}
+.route-flow-arrow {
+  fill: none;
+  stroke: var(--card);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 1px 2px var(--foreground));
+}
+.route-label-anchor { background: none; border: none; }
+.route-map-label {
+  width: 180px;
+  height: 48px;
+  position: relative;
+  transform: translateX(var(--label-shift, 0px));
+  filter: drop-shadow(0 3px 5px color-mix(in oklab, var(--foreground) 22%, transparent));
+}
+.route-map-label::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: calc(50% - 7px - var(--label-shift, 0px));
+  border: 7px solid transparent;
+  border-top-color: var(--card);
+}
+.route-map-label .route-label-button {
+  display: flex;
+  width: 100%;
+  height: 48px;
+  gap: 8px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--foreground);
+  white-space: normal;
+  letter-spacing: 0;
+}
+.route-map-label .route-label-button:hover { background: var(--secondary); }
+.route-label-code {
+  flex-shrink: 0;
+  font-size: 13px;
+  color: var(--primary);
+}
+.route-label-name {
+  min-width: 0;
+  font-size: 11px;
+  line-height: 1.25;
+  text-align: left;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+}
+.route-map-label.is-selected .route-label-button {
+  border: 2px solid var(--live);
+  background: var(--card);
+  animation: selected-route-glow 2.6s ease-in-out infinite;
+}
+.route-map-label.is-selected .route-label-name { font-weight: 800; }
+.route-map-label.is-compact .route-label-name { -webkit-line-clamp: 1; }
+.route-map-label.is-compact .route-label-button { height: 36px; }
+.route-map-label.is-compact { height: 36px; margin-top: 12px; }
+@media (prefers-reduced-motion: reduce) {
+  .route-line-glow, .route-map-label.is-selected .route-label-button { animation: none; }
+}
