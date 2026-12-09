@@ -1,5 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { measureRoute, pointAlongRoute, routeLabelCandidates, visibleRouteSegments } from "@/lib/routeFlow";
+import { measureRoute, pointAlongRoute, routeLabelCandidates, shouldShowRouteFlow, shouldShowRouteLabel, visibleRouteSegments } from "@/lib/routeFlow";
+
+describe("active route presentation", () => {
+  it("shows flow only for an active line at zoom 14 or closer", () => {
+    expect(shouldShowRouteFlow("087", 13)).toBe(false);
+    expect(shouldShowRouteFlow("087", 14)).toBe(true);
+    expect(shouldShowRouteFlow("087", 16)).toBe(true);
+    expect(shouldShowRouteFlow(null, 16)).toBe(false);
+  });
+  it("hides the selected or followed line balloon and restores it when another line is selected", () => {
+    expect(shouldShowRouteLabel("087", "087", ["087", "112"])).toBe(false);
+    expect(shouldShowRouteLabel("087", "112", ["087", "112"])).toBe(true);
+    expect(shouldShowRouteLabel("112", "112", ["087", "112"])).toBe(false);
+  });
+  it("shows balloons only during nearby-line discovery", () => {
+    expect(shouldShowRouteLabel("087", null, ["087"])).toBe(true);
+    expect(shouldShowRouteLabel("087", null, [])).toBe(false);
+  });
+});
 
 describe("route direction", () => {
   it("moves from the first point toward the last, including bends", () => {

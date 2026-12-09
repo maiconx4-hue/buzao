@@ -6,7 +6,7 @@ import "leaflet/dist/leaflet.css";
 import { MACAPA_CENTER, isLatLngArray, type LatLng } from "@/lib/geo";
 import type { GroupState } from "@/lib/freshness";
 import { Button } from "@/components/ui/button";
-import { measureRoute, pointAlongRoute, routeLabelCandidates, visibleRouteSegments, type ScreenSegment } from "@/lib/routeFlow";
+import { measureRoute, pointAlongRoute, routeLabelCandidates, shouldShowRouteFlow, shouldShowRouteLabel, visibleRouteSegments, type ScreenSegment } from "@/lib/routeFlow";
 
 if (typeof window !== "undefined") {
   (window as any).L = L;
@@ -204,6 +204,7 @@ export default function BusMap({
         .on("click", () => cb.current.onSelectRoute(r.id))
         .addTo(layer);
 
+      if (!shouldShowRouteLabel(r.id, activeLineId, nearbyRouteIds)) return;
       const element = document.createElement("div");
       element.className = `route-map-label ${selected ? "is-selected" : ""}`;
       // React text nodes keep names safe: never interpolate route data into HTML.
@@ -240,10 +241,10 @@ export default function BusMap({
     const updateView = () => {
       const size = m.getSize();
       svg.setAttribute("viewBox", `0 0 ${size.x} ${size.y}`);
-      visibleSegments = activeRoute ? visibleRouteSegments(project(activeRoute).segments,
+      visibleSegments = activeRoute && shouldShowRouteFlow(activeLineId, m.getZoom()) ? visibleRouteSegments(project(activeRoute).segments,
         { left: -10, top: -10, right: size.x + 10, bottom: size.y + 10 }) : [];
       const occupied: { x: number; y: number }[] = [];
-      // Selected label wins collisions. Anchor on an uncovered, visible piece of its line.
+      // Only nearby, inactive lines have balloons; anchor on an uncovered visible segment.
       [...labels].reverse().forEach(({ route, marker, element }) => {
         element.classList.toggle("is-compact", m.getZoom() < 13);
         const candidates = routeLabelCandidates(project(route).segments, {

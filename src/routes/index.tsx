@@ -171,6 +171,9 @@ function Index() {
     const r = await share.begin(routeId, target);
     if (r) {
       setShareOpen(false);
+      setRouteFilter(routeId);
+      setNameTip(routeId);
+      setSelectedRoute(null);
       setSelectedGroup(null);
     }
   };
