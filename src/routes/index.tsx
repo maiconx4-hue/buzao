@@ -235,6 +235,7 @@ function Index() {
             })}
             selectedRouteId={routeFilter}
             nearbyRouteIds={nearbyRouteIds}
+            sharing={sharing}
             userPos={userPos}
             focus={focus}
             fitRoute={fitRoute}

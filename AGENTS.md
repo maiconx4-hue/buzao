@@ -11,7 +11,7 @@
 
 ## Architecture rules
 - Nearby-line discovery uses public route polylines in `src/lib/nearbyRoutes.ts`, independently of GPS sharing and scoring. Why: proximity browsing must not expose or alter personal travel history.
-- Route flow follows stored geometry order using screen-space interpolation in `src/lib/routeFlow.ts`, only for the active line at street-level zoom; only inactive nearby-line labels reanchor on zoom/pan. Why: keep direction accurate without duplicating the fixed active-line name or changing GPS data.
+- Route flow follows stored geometry order using screen-space interpolation in `src/lib/routeFlow.ts`, only for the active line at street-level zoom outside GPS sharing; only inactive nearby-line labels reanchor on zoom/pan. During sharing, render only the active route's steady trace with no balloons, halo or animation loop. Why: keep selection informative and live trips uncluttered without changing GPS data.
 - Admin navigation visibility is presentation-only and requires the designated account plus the existing is_admin result; keep database authorization unchanged. Why: hiding a button must not replace server-side access checks.
 - All GPS writes go through SECURITY DEFINER RPCs (register_visitor/start_session/push_update/end_session) that verify the device secret; tables holding personal data have no anon/authenticated write grants. Why: anonymous sharing without trusting the client.
 - XP, levels, grouping and validation are computed only in SQL functions; `src/lib/levels.ts` merely mirrors thresholds for display. Why: users must not alter scoring.

@@ -36,6 +36,8 @@ type Props = {
   groups: MapGroup[];
   selectedRouteId: string | null;
   nearbyRouteIds?: string[];
+  /** Durante o compartilhamento, mostra apenas o traçado sem efeitos de seleção. */
+  sharing?: boolean;
   userPos: LatLng | null;
   focus: { pos: LatLng; zoom: number; key: number } | null;
   followId?: string | null;
@@ -81,6 +83,7 @@ export default function BusMap({
   groups,
   selectedRouteId,
   nearbyRouteIds = [],
+  sharing = false,
   userPos,
   focus,
   followId = null,
@@ -186,7 +189,7 @@ export default function BusMap({
     if (!layer || !m) return;
     layer.clearLayers();
     const activeLineId = selectedRouteId ?? lineRouteId;
-    const shown = routes.filter((r) => (r.id === activeLineId || nearbyRouteIds.includes(r.id))
+    const shown = routes.filter((r) => (r.id === activeLineId || (!sharing && nearbyRouteIds.includes(r.id)))
       && isLatLngArray(r.geometry) && r.geometry.length >= 2)
       .sort((a, b) => Number(a.id === activeLineId) - Number(b.id === activeLineId));
     const labels: { route: MapRoute; marker: L.Marker; element: HTMLDivElement }[] = [];
@@ -194,17 +197,17 @@ export default function BusMap({
     shown.forEach((r) => {
       if (!isLatLngArray(r.geometry)) return;
       const selected = r.id === activeLineId;
-      if (selected) {
+      if (selected && !sharing) {
         L.polyline(r.geometry, { color: r.color, weight: 17, opacity: 0.25,
           interactive: false, className: "route-line-glow" }).addTo(layer);
       }
-      L.polyline(r.geometry, { color: r.color, weight: selected ? 7 : 4,
-        opacity: selected ? 1 : activeLineId ? 0.14 : 0.45, bubblingMouseEvents: false,
-        className: selected ? "route-line-selected" : "route-line-muted" })
+      L.polyline(r.geometry, { color: r.color, weight: selected && !sharing ? 7 : 4,
+        opacity: sharing ? 0.65 : selected ? 1 : activeLineId ? 0.14 : 0.45, bubblingMouseEvents: false,
+        className: selected && !sharing ? "route-line-selected" : "route-line-muted" })
         .on("click", () => cb.current.onSelectRoute(r.id))
         .addTo(layer);
 
-      if (!shouldShowRouteLabel(r.id, activeLineId, nearbyRouteIds)) return;
+      if (!shouldShowRouteLabel(r.id, activeLineId, nearbyRouteIds, sharing)) return;
       const element = document.createElement("div");
       element.className = `route-map-label ${selected ? "is-selected" : ""}`;
       // React text nodes keep names safe: never interpolate route data into HTML.
@@ -227,6 +230,9 @@ export default function BusMap({
       labels.push({ route: r, marker, element });
     });
 
+    // Do not run any animation loop or label reanchoring during a GPS trip.
+    if (sharing) return () => { layer.clearLayers(); };
+
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg.classList.add("route-flow-overlay");
     svg.setAttribute("aria-hidden", "true");
@@ -241,7 +247,7 @@ export default function BusMap({
     const updateView = () => {
       const size = m.getSize();
       svg.setAttribute("viewBox", `0 0 ${size.x} ${size.y}`);
-      visibleSegments = activeRoute && shouldShowRouteFlow(activeLineId, m.getZoom()) ? visibleRouteSegments(project(activeRoute).segments,
+      visibleSegments = activeRoute && shouldShowRouteFlow(activeLineId, m.getZoom(), sharing) ? visibleRouteSegments(project(activeRoute).segments,
         { left: -10, top: -10, right: size.x + 10, bottom: size.y + 10 }) : [];
       const occupied: { x: number; y: number }[] = [];
       // Only nearby, inactive lines have balloons; anchor on an uncovered visible segment.
@@ -297,7 +303,7 @@ export default function BusMap({
       layer.clearLayers();
       queueMicrotask(() => roots.forEach((root) => root.unmount()));
     };
-  }, [routes, selectedRouteId, lineRouteId, nearbyRouteIds, ready, topInset, bottomInset]);
+  }, [routes, selectedRouteId, lineRouteId, nearbyRouteIds, sharing, ready, topInset, bottomInset]);
 
   useEffect(() => {
     const layer = groupLayer.current;

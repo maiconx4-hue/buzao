@@ -2,6 +2,15 @@ import { describe, expect, it } from "vitest";
 import { measureRoute, pointAlongRoute, routeLabelCandidates, shouldShowRouteFlow, shouldShowRouteLabel, visibleRouteSegments } from "@/lib/routeFlow";
 
 describe("active route presentation", () => {
+  it("disables flow throughout sharing and restores selection animation afterward", () => {
+    expect(shouldShowRouteFlow("087", 16, true)).toBe(false);
+    expect(shouldShowRouteFlow("087", 16, false)).toBe(true);
+  });
+  it("hides every nearby balloon during sharing and restores inactive references afterward", () => {
+    expect(shouldShowRouteLabel("087", "087", ["087", "112"], true)).toBe(false);
+    expect(shouldShowRouteLabel("112", "087", ["087", "112"], true)).toBe(false);
+    expect(shouldShowRouteLabel("112", "087", ["087", "112"], false)).toBe(true);
+  });
   it("shows flow only for an active line at zoom 14 or closer", () => {
     expect(shouldShowRouteFlow("087", 13)).toBe(false);
     expect(shouldShowRouteFlow("087", 14)).toBe(true);

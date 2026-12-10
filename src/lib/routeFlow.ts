@@ -2,13 +2,13 @@ export type ScreenPoint = { x: number; y: number };
 export type ScreenSegment = { a: ScreenPoint; b: ScreenPoint; start: number; length: number };
 
 /** Only an explicitly selected/followed line shows flow at street-level zoom. */
-export function shouldShowRouteFlow(activeRouteId: string | null | undefined, zoom: number) {
-  return Boolean(activeRouteId) && Number.isFinite(zoom) && zoom >= 14;
+export function shouldShowRouteFlow(activeRouteId: string | null | undefined, zoom: number, sharing = false) {
+  return !sharing && Boolean(activeRouteId) && Number.isFinite(zoom) && zoom >= 14;
 }
 
 /** Nearby balloons are references, not duplicates of the active line's fixed name. */
-export function shouldShowRouteLabel(routeId: string, activeRouteId: string | null | undefined, nearbyRouteIds: readonly string[]) {
-  return routeId !== activeRouteId && nearbyRouteIds.includes(routeId);
+export function shouldShowRouteLabel(routeId: string, activeRouteId: string | null | undefined, nearbyRouteIds: readonly string[], sharing = false) {
+  return !sharing && routeId !== activeRouteId && nearbyRouteIds.includes(routeId);
 }
 
 /** Screen-space lengths keep arrow spacing stable at every zoom. Input order is travel order. */
