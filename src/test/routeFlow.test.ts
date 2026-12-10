@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { measureRoute, pointAlongRoute, routeLabelCandidates, shouldShowRouteFlow, shouldShowRouteLabel, visibleRouteSegments } from "@/lib/routeFlow";
+import { measureRoute, pointAlongRoute, routeLabelCandidates, routePresentation, shouldShowRouteFlow, shouldShowRouteLabel, visibleRouteSegments } from "@/lib/routeFlow";
 
 describe("active route presentation", () => {
+  it("keeps a clicked bus clean even after a balloon was selected", () => {
+    expect(routePresentation(false, "bus-087", "087")).toEqual({ cleanMap: true, flowRouteId: null });
+  });
+  it("animates only a balloon selection, not a line or filter selection", () => {
+    expect(routePresentation(false, null, "087")).toEqual({ cleanMap: false, flowRouteId: "087" });
+    expect(routePresentation(false, null, null).flowRouteId).toBeNull();
+  });
+  it("keeps sharing clean even before a bus id arrives", () => {
+    expect(routePresentation(true, null, "087")).toEqual({ cleanMap: true, flowRouteId: null });
+  });
   it("disables flow throughout sharing and restores selection animation afterward", () => {
     expect(shouldShowRouteFlow("087", 16, true)).toBe(false);
     expect(shouldShowRouteFlow("087", 16, false)).toBe(true);

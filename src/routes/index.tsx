@@ -74,6 +74,7 @@ function Index() {
   const [routeFilter, setRouteFilter] = useState<string | null>(null);
   const [selectedGroup, setSelectedGroup] = useState<string | null>(null);
   const [selectedRoute, setSelectedRoute] = useState<string | null>(null);
+  const [balloonRouteId, setBalloonRouteId] = useState<string | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [shareCtx, setShareCtx] = useState<{ route: string | null; group: string | null }>({
@@ -143,6 +144,7 @@ function Index() {
         setUserPos(pos);
         setLocating(false);
         setNearbyPosition(pos);
+        setBalloonRouteId(null);
         setRouteFilter(null);
         setNameTip(null);
         setSelectedGroup(null);
@@ -179,6 +181,7 @@ function Index() {
   };
 
   const selectRoute = (routeId: string, toggleOff = false) => {
+    setBalloonRouteId(null);
     if (toggleOff && routeFilter === routeId) {
       setRouteFilter(null);
       setNameTip(null);
@@ -236,6 +239,7 @@ function Index() {
             selectedRouteId={routeFilter}
             nearbyRouteIds={nearbyRouteIds}
             sharing={sharing}
+            balloonRouteId={balloonRouteId}
             userPos={userPos}
             focus={focus}
             fitRoute={fitRoute}
@@ -243,6 +247,7 @@ function Index() {
             lineRouteId={lineRouteId}
             insets={{ top: headerH, bottom: sheetH }}
             onSelectGroup={(id) => {
+              setBalloonRouteId(null);
               setSelectedGroup(id);
               setSelectedRoute(null);
               const selected = visibleGroups.find((g) => g.id === id);
@@ -251,7 +256,8 @@ function Index() {
                 setNameTip(selected.route_id);
               }
             }}
-            onSelectRoute={(id) => {
+            onSelectRoute={(id, fromBalloon) => {
+              setBalloonRouteId(fromBalloon ? id : null);
               setRouteFilter(id);
               setNameTip(id);
               setSelectedRoute(id);

@@ -6,7 +6,7 @@ import "leaflet/dist/leaflet.css";
 import { MACAPA_CENTER, isLatLngArray, type LatLng } from "@/lib/geo";
 import type { GroupState } from "@/lib/freshness";
 import { Button } from "@/components/ui/button";
-import { measureRoute, pointAlongRoute, routeLabelCandidates, shouldShowRouteFlow, shouldShowRouteLabel, visibleRouteSegments, type ScreenSegment } from "@/lib/routeFlow";
+import { measureRoute, pointAlongRoute, routeLabelCandidates, routePresentation, shouldShowRouteFlow, shouldShowRouteLabel, visibleRouteSegments, type ScreenSegment } from "@/lib/routeFlow";
 
 if (typeof window !== "undefined") {
   (window as any).L = L;
@@ -38,11 +38,12 @@ type Props = {
   nearbyRouteIds?: string[];
   /** Durante o compartilhamento, mostra apenas o traçado sem efeitos de seleção. */
   sharing?: boolean;
+  balloonRouteId?: string | null;
   userPos: LatLng | null;
   focus: { pos: LatLng; zoom: number; key: number } | null;
   followId?: string | null;
   onSelectGroup: (id: string) => void;
-  onSelectRoute: (id: string) => void;
+  onSelectRoute: (id: string, fromBalloon?: boolean) => void;
   fitRoute?: { id: string; key: number } | null;
   onMapClick?: () => void;
   /** Linha a desenhar mesmo sem filtro de linha (ex.: ao seguir um ônibus). */
@@ -84,6 +85,7 @@ export default function BusMap({
   selectedRouteId,
   nearbyRouteIds = [],
   sharing = false,
+  balloonRouteId = null,
   userPos,
   focus,
   followId = null,
@@ -189,7 +191,8 @@ export default function BusMap({
     if (!layer || !m) return;
     layer.clearLayers();
     const activeLineId = selectedRouteId ?? lineRouteId;
-    const shown = routes.filter((r) => (r.id === activeLineId || (!sharing && nearbyRouteIds.includes(r.id)))
+    const { cleanMap, flowRouteId } = routePresentation(sharing, followId, balloonRouteId);
+    const shown = routes.filter((r) => (r.id === activeLineId || (!cleanMap && nearbyRouteIds.includes(r.id)))
       && isLatLngArray(r.geometry) && r.geometry.length >= 2)
       .sort((a, b) => Number(a.id === activeLineId) - Number(b.id === activeLineId));
     const labels: { route: MapRoute; marker: L.Marker; element: HTMLDivElement }[] = [];
@@ -197,17 +200,17 @@ export default function BusMap({
     shown.forEach((r) => {
       if (!isLatLngArray(r.geometry)) return;
       const selected = r.id === activeLineId;
-      if (selected && !sharing) {
+      if (selected && flowRouteId === r.id) {
         L.polyline(r.geometry, { color: r.color, weight: 17, opacity: 0.25,
           interactive: false, className: "route-line-glow" }).addTo(layer);
       }
-      L.polyline(r.geometry, { color: r.color, weight: selected && !sharing ? 7 : 4,
-        opacity: sharing ? 0.65 : selected ? 1 : activeLineId ? 0.14 : 0.45, bubblingMouseEvents: false,
-        className: selected && !sharing ? "route-line-selected" : "route-line-muted" })
+      L.polyline(r.geometry, { color: r.color, weight: selected && !cleanMap ? 7 : 4,
+        opacity: cleanMap ? 0.65 : selected ? 1 : activeLineId ? 0.14 : 0.45, bubblingMouseEvents: false,
+        className: selected && flowRouteId === r.id ? "route-line-selected" : "route-line-muted" })
         .on("click", () => cb.current.onSelectRoute(r.id))
         .addTo(layer);
 
-      if (!shouldShowRouteLabel(r.id, activeLineId, nearbyRouteIds, sharing)) return;
+      if (!shouldShowRouteLabel(r.id, activeLineId, nearbyRouteIds, cleanMap)) return;
       const element = document.createElement("div");
       element.className = `route-map-label ${selected ? "is-selected" : ""}`;
       // React text nodes keep names safe: never interpolate route data into HTML.
@@ -217,7 +220,7 @@ export default function BusMap({
         aria-label={`Selecionar linha ${r.code} — ${r.name ?? r.code}`}
         aria-pressed={selected}
         title={`${r.code} — ${r.name ?? r.code}`}
-        onClick={(event) => { event.stopPropagation(); cb.current.onSelectRoute(r.id); }}>
+        onClick={(event) => { event.stopPropagation(); cb.current.onSelectRoute(r.id, true); }}>
         <strong className="route-label-code">{r.code}</strong>
         <span className="route-label-name">{r.name ?? r.code}</span>
       </Button>);
@@ -231,7 +234,7 @@ export default function BusMap({
     });
 
     // Do not run any animation loop or label reanchoring during a GPS trip.
-    if (sharing) return () => { layer.clearLayers(); };
+    if (cleanMap) return () => { layer.clearLayers(); };
 
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg.classList.add("route-flow-overlay");
@@ -247,7 +250,7 @@ export default function BusMap({
     const updateView = () => {
       const size = m.getSize();
       svg.setAttribute("viewBox", `0 0 ${size.x} ${size.y}`);
-      visibleSegments = activeRoute && shouldShowRouteFlow(activeLineId, m.getZoom(), sharing) ? visibleRouteSegments(project(activeRoute).segments,
+      visibleSegments = activeRoute && flowRouteId === activeLineId && shouldShowRouteFlow(flowRouteId, m.getZoom()) ? visibleRouteSegments(project(activeRoute).segments,
         { left: -10, top: -10, right: size.x + 10, bottom: size.y + 10 }) : [];
       const occupied: { x: number; y: number }[] = [];
       // Only nearby, inactive lines have balloons; anchor on an uncovered visible segment.
@@ -303,13 +306,14 @@ export default function BusMap({
       layer.clearLayers();
       queueMicrotask(() => roots.forEach((root) => root.unmount()));
     };
-  }, [routes, selectedRouteId, lineRouteId, nearbyRouteIds, sharing, ready, topInset, bottomInset]);
+  }, [routes, selectedRouteId, lineRouteId, nearbyRouteIds, sharing, followId, balloonRouteId, ready, topInset, bottomInset]);
 
   useEffect(() => {
     const layer = groupLayer.current;
     if (!layer) return;
     layer.clearLayers();
     groups.forEach((g) => {
+      if ((sharing || followId) && followId && g.id !== followId) return;
       if (g.state === "expirado") return;
       if (selectedRouteId && g.route_id !== selectedRouteId) return;
       const live = g.state === "ativo";
@@ -332,7 +336,7 @@ export default function BusMap({
         .on("click", () => cb.current.onSelectGroup(g.id))
         .addTo(layer);
     });
-  }, [groups, selectedRouteId, ready]);
+  }, [groups, selectedRouteId, followId, sharing, ready]);
 
   useEffect(() => {
     const layer = meLayer.current;

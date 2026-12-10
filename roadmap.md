@@ -3,6 +3,7 @@
 - [x] Destacar traçado selecionado com brilho e setas animadas; adicionar balões clicáveis ajustados ao zoom e validar no mapa.
 - [x] Mostrar setas somente na linha ativa com zoom próximo e ocultar seu balão, mantendo referências das outras linhas próximas.
 - [x] Ocultar todos os balões, brilho e setas durante o compartilhamento, preservando o traçado e o GPS.
+- [x] Aplicar mapa limpo também ao clicar no ônibus; reservar animação para seleção pelo balão.
 - [x] Testar confirmação, expiração, encerramento e compatibilidade automaticamente; aparelho Android depende dos novos blocos/serviço.
 - [x] Detalhar os blocos do App Inventor e os limites do GPS em segundo plano.
 - [ ] Calcular movimento agregado com GPS válido por pelo menos 3 minutos, sem expor histórico pessoal.

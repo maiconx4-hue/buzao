@@ -1,6 +1,12 @@
 export type ScreenPoint = { x: number; y: number };
 export type ScreenSegment = { a: ScreenPoint; b: ScreenPoint; start: number; length: number };
 
+/** Bus tracking overrides balloon selection without changing GPS or scoring. */
+export function routePresentation(sharing: boolean, followId: string | null | undefined, balloonRouteId: string | null | undefined) {
+  const cleanMap = sharing || Boolean(followId);
+  return { cleanMap, flowRouteId: cleanMap ? null : balloonRouteId ?? null };
+}
+
 /** Only an explicitly selected/followed line shows flow at street-level zoom. */
 export function shouldShowRouteFlow(activeRouteId: string | null | undefined, zoom: number, sharing = false) {
   return !sharing && Boolean(activeRouteId) && Number.isFinite(zoom) && zoom >= 14;
